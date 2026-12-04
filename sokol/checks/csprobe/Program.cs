@@ -25,8 +25,16 @@ static unsafe class Program
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     static void UnloadTexture(int id, void* ptr) { }
 
+    static readonly System.Collections.Generic.Dictionary<string, int> s_ids = new();
+
+    // the plugin caches loaded resources by this id: one id per path
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-    static int IdFromPath(char* path) => -1;
+    static int IdFromPath(char* path)
+    {
+        string p = new string(path);
+        if (!s_ids.TryGetValue(p, out int id)) s_ids[p] = id = s_ids.Count + 1;
+        return id;
+    }
 
     static int Main(string[] args)
     {
