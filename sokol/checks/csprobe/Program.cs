@@ -44,12 +44,17 @@ static unsafe class Program
         byte[] data = File.ReadAllBytes(file);
 
         EffekseerInit(2000, 8000, 0, 0, 1, 0, (int)EffekseerRendererType.EffekseerRendererType_CPU);
+        // the live link (the Effekseer editor's Network panel): effects loaded while it runs are registered by name
+        int linkPort = 60000 + Environment.ProcessId % 1000;
+        bool link = StartNetwork(linkPort) != 0;
         EffekseerSetTextureLoaderEvent((IntPtr)(delegate* unmanaged[Cdecl]<char*, int*, int*, int*, int*, void*>)&LoadTexture,
                                        (IntPtr)(delegate* unmanaged[Cdecl]<int, void*, void>)&UnloadTexture,
                                        (IntPtr)(delegate* unmanaged[Cdecl]<char*, int>)&IdFromPath);
         void* effect;
+        // named as the editor names it: the file name without extension
+        string key = Path.GetFileNameWithoutExtension(file);
         fixed (byte* d = data)
-        fixed (char* p = file)
+        fixed (char* p = key)
             effect = EffekseerLoadEffectOnMemory(d, data.Length, p, 1.0f);
         if (effect == null) { Console.WriteLine("FAIL: the effect did not load"); return 1; }
 
@@ -71,10 +76,34 @@ static unsafe class Program
         if (s_nan) { Console.WriteLine("FAIL: a vertex position is NaN"); return 1; }
 
         Console.WriteLine($"exists {EffekseerExists(handle)}, instances {instances}, textures loaded {s_textures}, draws {draws}, vertex bytes {bytes}");
+
+        // the live link: square_g sent under this effect's name replaces it in place (a new play shows square_g's 2 instances)
+        int linked = -1;
+        string other = Path.Combine(s_dir, "square_g.efkefc");
+        if (link && File.Exists(other))
+        {
+            byte[] sq = File.ReadAllBytes(other);
+            fixed (byte* host = "127.0.0.1\0"u8)
+            fixed (char* k = key)
+            fixed (byte* sd = sq)
+                if (EffekseerSokolLiveLinkSend(host, linkPort, k, sd, sq.Length) == 0) { Console.WriteLine("FAIL: the live link send failed"); return 1; }
+            for (int i = 0; i < 100; i++) { UpdateNetwork(); System.Threading.Thread.Sleep(5); }
+            EffekseerStopAllEffects();
+            int h2 = EffekseerPlayEffect(effect, in play);
+            for (int i = 0; i < 30; i++) { EffekseerUpdate(1); EffekseerUpdateTime(1); }
+            int d2 = 0, b2 = 0;
+            EffekseerRenderBack(0); Read(ref d2, ref b2);
+            EffekseerRenderFront(0); Read(ref d2, ref b2);
+            linked = EffekseerGetInstanceCount(h2);
+            Console.WriteLine($"live link on port {linkPort}: after the edit, instances {linked} (were {instances})");
+            StopNetwork();
+        }
+        else Console.WriteLine(link ? "live link: square_g.efkefc not found, not tested" : "live link: not built in (web) or the port is taken");
         EffekseerStopAllEffects();
         EffekseerReleaseEffect(effect);
         EffekseerTerm();
         if (instances <= 0 || draws <= 0 || bytes <= 0 || s_textures <= 0) { Console.WriteLine("FAIL"); return 1; }
+        if (linked >= 0 && (linked == 0 || linked >= instances)) { Console.WriteLine("FAIL: the live link did not replace the effect"); return 1; }
         Console.WriteLine("PASS");
         return 0;
     }

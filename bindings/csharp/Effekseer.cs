@@ -1098,6 +1098,34 @@ public static extern void EffekseerSetSoundLoaderEvent(IntPtr load, IntPtr unloa
 public static extern void EffekseerSetSoundPlayerEvent(IntPtr play, IntPtr stopTag, IntPtr pauseTag, IntPtr checkPlayingTag, IntPtr stopAll);
 
 #if __IOS__
+[DllImport("@rpath/effekseer.framework/effekseer", EntryPoint = "StartNetwork", CallingConvention = CallingConvention.Cdecl)]
+#else
+[DllImport("effekseer", EntryPoint = "StartNetwork", CallingConvention = CallingConvention.Cdecl)]
+#endif
+public static extern int StartNetwork(int port);
+
+#if __IOS__
+[DllImport("@rpath/effekseer.framework/effekseer", EntryPoint = "StopNetwork", CallingConvention = CallingConvention.Cdecl)]
+#else
+[DllImport("effekseer", EntryPoint = "StopNetwork", CallingConvention = CallingConvention.Cdecl)]
+#endif
+public static extern void StopNetwork();
+
+#if __IOS__
+[DllImport("@rpath/effekseer.framework/effekseer", EntryPoint = "UpdateNetwork", CallingConvention = CallingConvention.Cdecl)]
+#else
+[DllImport("effekseer", EntryPoint = "UpdateNetwork", CallingConvention = CallingConvention.Cdecl)]
+#endif
+public static extern void UpdateNetwork();
+
+#if __IOS__
+[DllImport("@rpath/effekseer.framework/effekseer", EntryPoint = "EffekseerSokolLiveLinkSend", CallingConvention = CallingConvention.Cdecl)]
+#else
+[DllImport("effekseer", EntryPoint = "EffekseerSokolLiveLinkSend", CallingConvention = CallingConvention.Cdecl)]
+#endif
+public static extern int EffekseerSokolLiveLinkSend(byte* host, int port, char* key, void* data, int size);
+
+#if __IOS__
 [DllImport("@rpath/effekseer.framework/effekseer", EntryPoint = "GetUnityStrideBufferParameter_internal", CallingConvention = CallingConvention.Cdecl)]
 #else
 [DllImport("effekseer", EntryPoint = "GetUnityStrideBufferParameter_internal", CallingConvention = CallingConvention.Cdecl)]

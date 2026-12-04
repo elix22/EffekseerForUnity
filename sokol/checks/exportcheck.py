@@ -6,14 +6,14 @@ import os, re, subprocess, sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 lib = sys.argv[1]
 cs = open(os.path.join(ROOT, 'bindings', 'csharp', 'Effekseer.cs'), encoding='utf-8').read()
-want = sorted(set(re.findall(r'EntryPoint = "((?:Effekseer|GetUnity)\w+)"', cs)))
+want = sorted(set(re.findall(r'EntryPoint = "((?:Effekseer|GetUnity|StartNetwork|StopNetwork|UpdateNetwork)\w+)"', cs)))
 if lib.lower().endswith('.dll'):
     out = subprocess.run(['dumpbin', '/exports', lib], capture_output=True, text=True, check=True).stdout
-    have = set(re.findall(r'\s((?:Effekseer|GetUnity)\w+)\s*$', out, re.M))
+    have = set(re.findall(r'\s((?:Effekseer|GetUnity|StartNetwork|StopNetwork|UpdateNetwork)\w+)\s*$', out, re.M))
 else:
     args = [os.environ.get('NM', 'nm'), '-g', '--defined-only'] + (['-D'] if lib.endswith('.so') else [])
     out = subprocess.run(args + [lib], capture_output=True, text=True, check=True).stdout
-    have = {s.lstrip('_') for s in re.findall(r'\s[TtDdBbRrSs]\s+(_?(?:Effekseer|GetUnity)\w+)$', out, re.M)}
+    have = {s.lstrip('_') for s in re.findall(r'\s[TtDdBbRrSs]\s+(_?(?:Effekseer|GetUnity|StartNetwork|StopNetwork|UpdateNetwork)\w+)$', out, re.M)}
 missing = [w for w in want if w not in have]
 print(f'{len(want)} entry points, {len(have)} Effekseer exports in {os.path.basename(lib)}')
 for m in missing[:40]:

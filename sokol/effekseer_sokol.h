@@ -316,6 +316,19 @@ EFFEKSEER_SOKOL_API void EffekseerSetSoundLoaderEvent(EffekseerSoundLoadFn* load
 EFFEKSEER_SOKOL_API void EffekseerSetSoundPlayerEvent(EffekseerSoundPlayFn* play, EffekseerSoundStopTagFn* stopTag, EffekseerSoundPauseTagFn* pauseTag,
                                                       EffekseerSoundCheckPlayingTagFn* checkPlayingTag, EffekseerSoundStopAllFn* stopAll);
 
+/* ---- live link with the Effekseer editor (common/EffekseerPluginNetwork.cpp; not on the web) ------------------------ */
+
+/* A server for the editor's Network panel (port 60000 there by default): effects loaded while it runs are registered under
+   their name (the file name without extension, as the editor sends), and an edit sent by the editor replaces the effect
+   in place. Returns 1 when listening. */
+EFFEKSEER_SOKOL_API int32_t StartNetwork(int32_t port);
+EFFEKSEER_SOKOL_API void StopNetwork(void);
+/* Applies what the editor sent; call once a frame while the link runs. */
+EFFEKSEER_SOKOL_API void UpdateNetwork(void);
+/* Sends an effect to a running link (host:port) under key, as the editor does: for tools (pushing an effect to a game on a
+   phone) and tests (sokol/effekseer_sokol_network.cpp). Returns 1 when it was sent. */
+EFFEKSEER_SOKOL_API int32_t EffekseerSokolLiveLinkSend(const char* host, int32_t port, const uint16_t* key, void* data, int32_t size);
+
 #endif /* EFFEKSEER_SOKOL_TYPES_ONLY */
 
 #ifdef __cplusplus

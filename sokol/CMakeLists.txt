@@ -28,6 +28,7 @@ set(EFK_SOURCES
     ${EFK_PLUGIN_SOURCES}
     "${EFK_PLUGIN}/graphicsAPI/EffekseerPluginGraphicsUnity.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/effekseer_sokol_graphics.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/effekseer_sokol_network.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/effekseer_csharp_extension.c")
 
 if(EMSCRIPTEN)
@@ -46,8 +47,13 @@ target_include_directories(effekseer PRIVATE
     "${EFK_CPP}/EffekseerRendererGL"
     "${EFK_CPP}/EffekseerRendererDX11"
     "${EFK_CPP}/EffekseerRendererDX9"
+    "${EFK_CPP}/3rdParty/flatbuffers/include"     # the live link's messages
     "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(effekseer PRIVATE __EFFEKSEER_FROM_MAIN_CMAKE__ __DISABLED_DEFAULT_TEXTURE_LOADER__)
+if(NOT EMSCRIPTEN)
+    # the live link with the Effekseer editor (its Network panel) and EffekseerSokolLiveLinkSend; a browser has no sockets
+    target_compile_definitions(effekseer PRIVATE __EFFEKSEER_NETWORK_ENABLED__)
+endif()
 if(ANDROID OR EMSCRIPTEN)
     target_compile_definitions(effekseer PRIVATE __EFFEKSEER_RENDERER_GLES3__)   # GLES3/gl3.h, not GL/gl.h
 endif()

@@ -19,18 +19,23 @@ gen_csharp.c_source_paths[P] = 'c/effekseer.c'
 gen_csharp.output_dirs[P] = os.path.join(ROOT, 'bindings', 'csharp')
 gen_csharp.extra_include_dirs[P] = [os.path.join(ROOT, 'sokol')]
 # the CPU renderer's buffer getters keep upstream's names
-gen_csharp.extra_api_prefixes[P] = ['GetUnity']
+gen_csharp.extra_api_prefixes[P] = ['GetUnity', 'StartNetwork', 'StopNetwork', 'UpdateNetwork']
 
 # Every parameter blittable (no marshalling on any platform, NativeAOT and WebAssembly alike):
 # - bool: a byte (C's bool is one byte; DllImport would marshal a C# bool as a 4-byte BOOL);
 # - UTF-16 strings (char16_t on the C++ side): a C# char* (fixed (char* p = path)); returned ones are native memory;
+# - UTF-8 strings (const char*): a byte*;
 # - the application's callbacks: function pointers ([UnmanagedCallersOnly] methods) as IntPtr.
 # The check at the end fails the generation if a bool or string parameter / return is left in an extern.
+# no marshalled string parameters: the generic emitter puts [M(U.LPUTF8Str)] before every const char* argument
+gen_csharp.is_string_ptr = lambda s: False
 _orig_arg = gen_csharp.as_csharp_arg_type
 def _arg(arg_prefix, arg_type, prefix):
     pre = '' if arg_prefix is None else arg_prefix
     if arg_type == 'bool':
         return f'byte{pre}'
+    if arg_type == 'const char *':
+        return f'byte*{pre}'                  # UTF-8 (fixed (byte* p = "text"u8))
     if arg_type == 'const uint16_t *':
         return f'char*{pre}'
     if re.match(r'^Effekseer\w+Fn \*$', arg_type):
@@ -73,7 +78,7 @@ with open(os.path.join(ROOT, 'sokol', 'effekseer_csharp_internal_wrappers.h'), '
 cs = open(os.path.join(ROOT, 'bindings', 'csharp', 'Effekseer.cs')).read()
 fixme = cs.count('// FIXME') + cs.count('???')
 marshalled = [l.strip() for l in cs.splitlines()
-              if 'static extern' in l and re.search(r'\b(bool|string)\b', l)]
+              if 'static extern' in l and (re.search(r'\b(bool|string)\b', l) or '[M(' in l)]
 for l in marshalled:
     print('  NOT BLITTABLE:', l)
 fixme += len(marshalled)
