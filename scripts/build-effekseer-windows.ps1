@@ -6,7 +6,7 @@ $EfkDir = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 if (-not (Test-Path (Join-Path $EfkDir "Dev\Effekseer\Dev\Cpp\Effekseer\Effekseer.h"))) { Write-Host "Dev/Effekseer is empty: git submodule update --init Dev/Effekseer"; exit 1 }
 $BuildDir = Join-Path $EfkDir "build-windows-$Architecture-$Variant"
 $LiveLink = if ($Variant -eq "editor") { "ON" } else { "OFF" }
-cmake -S (Join-Path $EfkDir "sokol") -B $BuildDir -A $Architecture -DEFFEKSEER_SOKOL_LIVE_LINK=$LiveLink
+cmake -S (Join-Path $EfkDir "sokol") -B $BuildDir -A $Architecture "-DEFFEKSEER_SOKOL_LIVE_LINK=$LiveLink"   # quoted: PowerShell splits -Dx=$var
 if ($LASTEXITCODE -ne 0) { exit 1 }
 cmake --build $BuildDir --config $BuildType --target effekseer
 if ($LASTEXITCODE -ne 0) { exit 1 }
