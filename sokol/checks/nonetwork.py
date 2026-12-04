@@ -10,8 +10,10 @@ NET = {'socket', 'connect', 'bind', 'listen', 'accept', 'send', 'recv', 'sendto'
 if lib.lower().endswith('.dll'):
     out = subprocess.run(['dumpbin', '/imports', lib], capture_output=True, text=True, check=True).stdout
     bad = sorted({m for m in re.findall(r'\s([A-Za-z_]\w+)\s*$', out, re.M) if m in NET})
-    if re.search(r'ws2_32\.dll|wsock32\.dll', out, re.I):
-        bad.append('ws2_32.dll')
+    # Winsock functions are often imported by ordinal: report the DLL and everything taken from it
+    for m in re.finditer(r'^\s*(ws2_32\.dll|wsock32\.dll)\s*$(.*?)(?=^\s*\S+\.dll\s*$|\Z)', out, re.M | re.S | re.I):
+        print(m.group(1) + ' imports:\n' + '\n'.join(l for l in m.group(2).splitlines() if l.strip())[:2000])
+        bad.append(m.group(1))
 else:
     args = [os.environ.get('NM', 'nm'), '-u'] + (['-D'] if lib.endswith('.so') else [])
     out = subprocess.run(args + [lib], capture_output=True, text=True, check=True).stdout
