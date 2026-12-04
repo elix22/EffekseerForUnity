@@ -26,6 +26,13 @@ callbacks, so the library has no image decoder and no graphics API code.
 | `libs/` | committed by CI only (`.github/workflows/sokol-build-libs.yml`), never by hand |
 | `.github/workflows/sokol-generate-bindings.yml` | run by hand (Actions tab): regenerates the bindings, checks them, commits them, starts `sokol-build-libs.yml` |
 
+## Two libraries: game and editor
+
+| Library | Where | What |
+|---|---|---|
+| game | `libs/<platform>/<arch>/release` (every platform) | What games ship. **No network code**: the plugin's network file is replaced by inert stand-ins (`sokol/effekseer_sokol_nonetwork.cpp`); CI checks every game library imports no socket function (`sokol/checks/nonetwork.py`). |
+| editor | `libs/<macos\|linux\|windows>/<arch>/editor` | For the GameEditor only (`EFFEKSEER_SOKOL_LIVE_LINK=ON`): the live link with the Effekseer editor (its Network panel, or the editor started with `--connect host:port`, github.com/elix22/Effekseer branch sokol-dev). |
+
 ## Use from C#
 
 ```csharp

@@ -73,17 +73,24 @@ jobs:
       with:
         dotnet-version: '10.0.x'
     - uses: ilammy/msvc-dev-cmd@v1
-    - name: Build
+    - name: Build (game library, editor library)
       shell: pwsh
-      run: .\scripts\build-effekseer-windows.ps1
-    - name: Every C# entry point exported
-      run: python sokol/checks/exportcheck.py libs/windows/x64/release/effekseer.dll
-    - name: C# probe through the bindings
+      run: |
+        .\scripts\build-effekseer-windows.ps1
+        .\scripts\build-effekseer-windows.ps1 -Variant editor
+    - name: Every C# entry point exported; the game library has no network code
+      run: |
+        python sokol/checks/exportcheck.py libs/windows/x64/release/effekseer.dll
+        python sokol/checks/exportcheck.py libs/windows/x64/editor/effekseer.dll
+        python sokol/checks/nonetwork.py libs/windows/x64/release/effekseer.dll
+    - name: C# probe through the bindings (game library; editor library with the live link)
       shell: bash
       run: |
         dotnet build sokol/checks/csprobe -c Release -o csprobe-out
         cp libs/windows/x64/release/effekseer.dll csprobe-out/
-        csprobe-out/csprobe.exe Dev/Effekseer/Examples/Resources/Laser01.efkefc
+        EFK_EXPECT_LINK=0 csprobe-out/csprobe.exe Dev/Effekseer/Examples/Resources/Laser01.efkefc
+        cp libs/windows/x64/editor/effekseer.dll csprobe-out/
+        EFK_EXPECT_LINK=1 csprobe-out/csprobe.exe Dev/Effekseer/Examples/Resources/Laser01.efkefc
     - uses: actions/upload-artifact@v4
       with:
         name: windows-x64
@@ -103,18 +110,24 @@ jobs:
     - uses: actions/setup-dotnet@v4
       with:
         dotnet-version: '10.0.x'
-    - name: Build
-      run: ./scripts/build-effekseer-macos.sh ${{ matrix.arch }}
-    - name: Every C# entry point exported
+    - name: Build (game library, editor library)
       run: |
-        D=libs/macos/$([ "${{ matrix.arch }}" = x86_64 ] && echo X64 || echo arm64)/release
-        python3 sokol/checks/exportcheck.py $D/libeffekseer.dylib
-    - name: C# probe through the bindings (arm64 runner)
+        ./scripts/build-effekseer-macos.sh ${{ matrix.arch }}
+        ./scripts/build-effekseer-macos.sh ${{ matrix.arch }} Release editor
+    - name: Every C# entry point exported; the game library has no network code
+      run: |
+        D=libs/macos/$([ "${{ matrix.arch }}" = x86_64 ] && echo X64 || echo arm64)
+        python3 sokol/checks/exportcheck.py $D/release/libeffekseer.dylib
+        python3 sokol/checks/exportcheck.py $D/editor/libeffekseer.dylib
+        python3 sokol/checks/nonetwork.py $D/release/libeffekseer.dylib
+    - name: C# probe through the bindings (arm64 runner; game library, editor library with the live link)
       if: matrix.arch == 'arm64'
       run: |
         dotnet build sokol/checks/csprobe -c Release -o csprobe-out
         cp libs/macos/arm64/release/libeffekseer.dylib csprobe-out/
-        csprobe-out/csprobe Dev/Effekseer/Examples/Resources/Laser01.efkefc
+        EFK_EXPECT_LINK=0 csprobe-out/csprobe Dev/Effekseer/Examples/Resources/Laser01.efkefc
+        cp libs/macos/arm64/editor/libeffekseer.dylib csprobe-out/
+        EFK_EXPECT_LINK=1 csprobe-out/csprobe Dev/Effekseer/Examples/Resources/Laser01.efkefc
     - uses: actions/upload-artifact@v4
       with:
         name: macos-${{ matrix.arch }}
@@ -131,15 +144,22 @@ jobs:
     - uses: actions/setup-dotnet@v4
       with:
         dotnet-version: '10.0.x'
-    - name: Build
-      run: ./scripts/build-effekseer-linux.sh
-    - name: Every C# entry point exported
-      run: python3 sokol/checks/exportcheck.py libs/linux/X64/release/libeffekseer.so
-    - name: C# probe through the bindings
+    - name: Build (game library, editor library)
+      run: |
+        ./scripts/build-effekseer-linux.sh
+        ./scripts/build-effekseer-linux.sh Release editor
+    - name: Every C# entry point exported; the game library has no network code
+      run: |
+        python3 sokol/checks/exportcheck.py libs/linux/X64/release/libeffekseer.so
+        python3 sokol/checks/exportcheck.py libs/linux/X64/editor/libeffekseer.so
+        python3 sokol/checks/nonetwork.py libs/linux/X64/release/libeffekseer.so
+    - name: C# probe through the bindings (game library, editor library with the live link)
       run: |
         dotnet build sokol/checks/csprobe -c Release -o csprobe-out
         cp libs/linux/X64/release/libeffekseer.so csprobe-out/
-        csprobe-out/csprobe Dev/Effekseer/Examples/Resources/Laser01.efkefc
+        EFK_EXPECT_LINK=0 csprobe-out/csprobe Dev/Effekseer/Examples/Resources/Laser01.efkefc
+        cp libs/linux/X64/editor/libeffekseer.so csprobe-out/
+        EFK_EXPECT_LINK=1 csprobe-out/csprobe Dev/Effekseer/Examples/Resources/Laser01.efkefc
     - uses: actions/upload-artifact@v4
       with:
         name: linux-X64
@@ -173,6 +193,7 @@ jobs:
           echo "$so: every LOAD segment 0x4000"
           "$BIN/llvm-readelf" -d "$so" | grep -q 'SONAME.*\[libeffekseer.so\]' || { echo "::error::$so soname is not libeffekseer.so"; exit 1; }
           NM="$BIN/llvm-nm" python3 sokol/checks/exportcheck.py "$so"
+          NM="$BIN/llvm-nm" python3 sokol/checks/nonetwork.py "$so"
         done
     - uses: actions/upload-artifact@v4
       with:
@@ -190,7 +211,9 @@ jobs:
     - name: Build
       run: ./scripts/build-effekseer-ios.sh
     - name: Every C# entry point exported
-      run: python3 sokol/checks/exportcheck.py libs/ios/release/effekseer.framework/effekseer
+      run: |
+        python3 sokol/checks/exportcheck.py libs/ios/release/effekseer.framework/effekseer
+        python3 sokol/checks/nonetwork.py libs/ios/release/effekseer.framework/effekseer
     - uses: actions/upload-artifact@v4
       with:
         name: ios-arm64
@@ -209,8 +232,10 @@ jobs:
         version: '3.1.56'
     - name: Build
       run: ./scripts/build-effekseer-web.sh
-    - name: Every C# entry point exported (the web ones are <name>_internal where the bindings use them)
-      run: NM="$(dirname "$(which emcc)")/../bin/llvm-nm" python3 sokol/checks/exportcheck.py libs/emscripten/x86/release/effekseer.a
+    - name: Every C# entry point exported (the web ones are <name>_internal where the bindings use them); no network code
+      run: |
+        NM="$(dirname "$(which emcc)")/../bin/llvm-nm" python3 sokol/checks/exportcheck.py libs/emscripten/x86/release/effekseer.a
+        NM="$(dirname "$(which emcc)")/../bin/llvm-nm" python3 sokol/checks/nonetwork.py libs/emscripten/x86/release/effekseer.a
     - uses: actions/upload-artifact@v4
       with:
         name: emscripten-x86

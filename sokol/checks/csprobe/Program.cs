@@ -104,6 +104,10 @@ static unsafe class Program
         EffekseerTerm();
         if (instances <= 0 || draws <= 0 || bytes <= 0 || s_textures <= 0) { Console.WriteLine("FAIL"); return 1; }
         if (linked >= 0 && (linked == 0 || linked >= instances)) { Console.WriteLine("FAIL: the live link did not replace the effect"); return 1; }
+        // EFK_EXPECT_LINK=1: the editor library (the link must work); 0: a game library (it must have none)
+        string? expect = Environment.GetEnvironmentVariable("EFK_EXPECT_LINK");
+        if (expect == "1" && linked < 0) { Console.WriteLine("FAIL: the editor library has no live link"); return 1; }
+        if (expect == "0" && link) { Console.WriteLine("FAIL: a game library has a live link (network code)"); return 1; }
         Console.WriteLine("PASS");
         return 0;
     }

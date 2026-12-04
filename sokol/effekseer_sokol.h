@@ -316,7 +316,10 @@ EFFEKSEER_SOKOL_API void EffekseerSetSoundLoaderEvent(EffekseerSoundLoadFn* load
 EFFEKSEER_SOKOL_API void EffekseerSetSoundPlayerEvent(EffekseerSoundPlayFn* play, EffekseerSoundStopTagFn* stopTag, EffekseerSoundPauseTagFn* pauseTag,
                                                       EffekseerSoundCheckPlayingTagFn* checkPlayingTag, EffekseerSoundStopAllFn* stopAll);
 
-/* ---- live link with the Effekseer editor (common/EffekseerPluginNetwork.cpp; not on the web) ------------------------ */
+/* ---- live link with the Effekseer editor: ONLY in the editor library ---------------------------------------------------
+   The game library (libs/<platform>/.../release, what games ship) has no network code: these do nothing there (StartNetwork
+   returns 0, EffekseerSokolLiveLinkSend returns 0; sokol/effekseer_sokol_nonetwork.cpp) and CI checks that it imports no
+   socket function. The editor library (libs/<desktop>/<arch>/editor, EFFEKSEER_SOKOL_LIVE_LINK=ON) is for the GameEditor. */
 
 /* A server for the editor's Network panel (port 60000 there by default): effects loaded while it runs are registered under
    their name (the file name without extension, as the editor sends), and an edit sent by the editor replaces the effect

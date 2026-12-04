@@ -22,6 +22,12 @@ file(GLOB EFK_RENDERER_COMMON CONFIGURE_DEPENDS "${EFK_CPP}/EffekseerRendererCom
 # images are decoded by the application (its texture loader callback), as in upstream's WebGL build
 list(FILTER EFK_RENDERER_COMMON EXCLUDE REGEX ".*/EffekseerRenderer\\.(DDS|Png)TextureLoader\\.cpp$")
 file(GLOB EFK_PLUGIN_SOURCES CONFIGURE_DEPENDS "${EFK_PLUGIN}/common/*.cpp" "${EFK_PLUGIN}/renderer/*.cpp")
+option(EFFEKSEER_SOKOL_LIVE_LINK "Build the editor library: the live link's network code (desktop only)" OFF)
+if(NOT EFFEKSEER_SOKOL_LIVE_LINK)
+    # the game library: the plugin's network file is replaced by inert stand-ins (no socket code at all)
+    list(FILTER EFK_PLUGIN_SOURCES EXCLUDE REGEX ".*/EffekseerPluginNetwork\\.cpp$")
+    list(APPEND EFK_PLUGIN_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/effekseer_sokol_nonetwork.cpp")
+endif()
 set(EFK_SOURCES
     ${EFK_RUNTIME}
     ${EFK_RENDERER_COMMON}
@@ -50,8 +56,13 @@ target_include_directories(effekseer PRIVATE
     "${EFK_CPP}/3rdParty/flatbuffers/include"     # the live link's messages
     "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(effekseer PRIVATE __EFFEKSEER_FROM_MAIN_CMAKE__ __DISABLED_DEFAULT_TEXTURE_LOADER__)
-if(NOT EMSCRIPTEN)
-    # the live link with the Effekseer editor (its Network panel) and EffekseerSokolLiveLinkSend; a browser has no sockets
+# The live link with the Effekseer editor (its Network panel) and EffekseerSokolLiveLinkSend: only in the editor's
+# library (libs/<desktop>/<arch>/editor, the GameEditor). The game library (release) has no network code at all: its
+# StartNetwork reports off, and CI checks that it imports no socket function.
+if(EFFEKSEER_SOKOL_LIVE_LINK)
+    if(EMSCRIPTEN OR ANDROID OR IOS)
+        message(FATAL_ERROR "EFFEKSEER_SOKOL_LIVE_LINK is for the desktop editor library only")
+    endif()
     target_compile_definitions(effekseer PRIVATE __EFFEKSEER_NETWORK_ENABLED__)
 endif()
 if(ANDROID OR EMSCRIPTEN)
@@ -88,7 +99,10 @@ if(IOS)
 endif()
 
 if(WIN32)
-    target_link_libraries(effekseer PRIVATE ws2_32 shlwapi)
+    target_link_libraries(effekseer PRIVATE shlwapi)
+    if(EFFEKSEER_SOKOL_LIVE_LINK)
+        target_link_libraries(effekseer PRIVATE ws2_32)
+    endif()
 endif()
 
 if(UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
