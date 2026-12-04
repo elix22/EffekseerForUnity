@@ -157,13 +157,15 @@ jobs:
         echo "ANDROID_NDK=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> $GITHUB_ENV
     - name: Build
       run: ./scripts/build-effekseer-android-all.sh
-    - name: 16 KB aligned, unversioned soname, every C# entry point exported
+    - name: 16 KB aligned (all ABIs), unversioned soname, every C# entry point exported
       run: |
         BIN="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
         for abi in arm64-v8a armeabi-v7a x86_64; do
           so=libs/android/$abi/release/libeffekseer.so
-          align=$("$BIN/llvm-readelf" -l "$so" | awk '/LOAD/ {print $NF; exit}')
-          if [ "$abi" != armeabi-v7a ] && [ "$align" != "0x4000" ]; then echo "::error::$so is not 16 KB aligned ($align)"; exit 1; fi
+          # every LOAD segment of every ABI 16 KB aligned (Google Play, Android 15+ 16 KB page devices)
+          bad=$("$BIN/llvm-readelf" -l "$so" | awk '/LOAD/ && $NF != "0x4000" {print $NF}')
+          [ -z "$bad" ] || { echo "::error::$so has LOAD segments not 16 KB aligned: $bad"; exit 1; }
+          echo "$so: every LOAD segment 0x4000"
           "$BIN/llvm-readelf" -d "$so" | grep -q 'SONAME.*\[libeffekseer.so\]' || { echo "::error::$so soname is not libeffekseer.so"; exit 1; }
           NM="$BIN/llvm-nm" python3 sokol/checks/exportcheck.py "$so"
         done
