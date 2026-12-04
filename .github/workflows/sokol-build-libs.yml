@@ -20,6 +20,11 @@ on:
 permissions:
   contents: write   # the last job commits libs/ back to sokol-dev
 
+# one run at a time on a branch: a newer push waits, so commit-libs never races another run's push
+concurrency:
+  group: sokol-build-libs-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   # ── the C# bindings: up to date, nothing untranslated, every parameter and struct blittable and the size C has ─────
   bindings:
@@ -234,4 +239,7 @@ jobs:
         git config user.email "github-actions[bot]@users.noreply.github.com"
         git add -f libs/
         git commit -m "Auto-update effekseer libraries [skip ci]" -m "Built from ${{ github.sha }}: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" || { echo "no change"; exit 0; }
+        # a source commit pushed while this ran: put the libraries on top of it (they are built from this run's commit;
+        # the newer commit's own run replaces them when it finishes)
+        git pull --rebase origin sokol-dev
         git push origin sokol-dev

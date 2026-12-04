@@ -51,7 +51,7 @@ typedef enum EffekseerRendererType {
 /* MultiThreadedEffekseerManager::PlayEffectParameters */
 typedef struct EffekseerPlayEffectParameters {
     float Position[3];
-    float Rotation[4];
+    float Rotation[4];    /* axis x y z and angle (radians): (0, 1, 0, 0) = none */
     float Scale[3];
     int32_t Visible;
     float Speed;

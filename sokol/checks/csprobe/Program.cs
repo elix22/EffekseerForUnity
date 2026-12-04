@@ -11,6 +11,7 @@ using static Sokol.Effekseer;
 static unsafe class Program
 {
     static int s_textures;
+    static bool s_nan;
     static string s_dir = "";
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -53,7 +54,7 @@ static unsafe class Program
         if (effect == null) { Console.WriteLine("FAIL: the effect did not load"); return 1; }
 
         var play = new EffekseerPlayEffectParameters();
-        play.Rotation[3] = 1; play.Scale[0] = play.Scale[1] = play.Scale[2] = 1; play.Visible = 1; play.Speed = 1;
+        play.Rotation[1] = 1; play.Scale[0] = play.Scale[1] = play.Scale[2] = 1; play.Visible = 1; play.Speed = 1;
         int handle = EffekseerPlayEffect(effect, in play);
 
         float* proj = stackalloc float[16], cam = stackalloc float[16];
@@ -67,6 +68,7 @@ static unsafe class Program
         EffekseerRenderBack(0); Read(ref draws, ref bytes);
         EffekseerRenderFront(0); Read(ref draws, ref bytes);
         int instances = EffekseerGetInstanceCount(handle);   // the plugin's commands are applied when it renders
+        if (s_nan) { Console.WriteLine("FAIL: a vertex position is NaN"); return 1; }
 
         Console.WriteLine($"exists {EffekseerExists(handle)}, instances {instances}, textures loaded {s_textures}, draws {draws}, vertex bytes {bytes}");
         EffekseerStopAllEffects();
@@ -86,7 +88,18 @@ static unsafe class Program
             GetUnityRenderParameter(&rp, i);
             if (rp.ElementCount > 0) draws++;
         }
-        for (int i = 0; i < GetUnityStrideBufferCount(); i++) bytes += GetUnityStrideBufferParameter(i).Size;
+        for (int i = 0; i < GetUnityStrideBufferCount(); i++)
+        {
+            var sb = GetUnityStrideBufferParameter(i);
+            bytes += sb.Size;
+            // every vertex starts with its position: none may be NaN (a bad camera or play rotation gives NaN)
+            if (sb.Stride >= 12)
+                for (int o = 0; o + 12 <= sb.Size; o += sb.Stride)
+                {
+                    float* v = (float*)((byte*)sb.Ptr + o);
+                    if (float.IsNaN(v[0]) || float.IsNaN(v[1]) || float.IsNaN(v[2])) s_nan = true;
+                }
+        }
     }
 
     // column-major (m00 m10 m20 m30 m01 ...), right-handed, depth 0..1
